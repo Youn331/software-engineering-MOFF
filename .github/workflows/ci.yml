@@ -35,7 +35,7 @@ jobs:
         run: |
           npm start > /tmp/moff-ci.log 2>&1 &
           curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://localhost:3001/health
-          node --import tsx server/flow-smoke.ts
+          node --import tsx server/shop-api-regression.ts
   deploy:
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

@@ -1,7 +1,7 @@
 import express from 'express';
 import {OAuth2Client} from 'google-auth-library';
 import {randomUUID} from 'node:crypto';
-import {pool} from './공통';
+import {pool} from './bouquet-store-and-auth';
 declare module 'express-session' { interface SessionData { googleState?:string; } }
 const google=express.Router();
 const {GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET,GOOGLE_REDIRECT_URI}=process.env;
