@@ -1,6 +1,7 @@
 import express from "express";
+import { z } from "zod";
 import { randomUUID } from "node:crypto";
-import { pool, auth, design, transaction, selection, validateSize } from "../../공통";
+import { pool, auth, design, transaction, selection, validateSize } from "../bouquet-store-and-auth";
 const app=express.Router();
 app.get("/api/cart", auth, async (q, r) =>
   r.json(
@@ -65,4 +66,8 @@ app.delete("/api/cart/:id", auth, async (q, r) => {
   r.json({ ok: true });
 });
 
+app.patch('/api/cart/:id',auth,async(q,r)=>{
+ const qty=z.number().int().min(1).max(20).parse(q.body.quantity);
+ const result=await pool.query('UPDATE cart_items SET quantity=$1 WHERE id=$2 AND owner_id=$3 RETURNING quantity',[qty,z.string().uuid().parse(q.params.id),q.session.userId]);if(!result.rowCount)throw Error('항목을 찾을 수 없습니다.');r.json(result.rows[0]);
+});
 export default app;

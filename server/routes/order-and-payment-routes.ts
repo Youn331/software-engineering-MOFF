@@ -1,7 +1,7 @@
 import express from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { pool, auth, design, price, transaction, nameDesign } from "../../공통";
+import { pool, auth, design, price, transaction, nameDesign } from "../bouquet-store-and-auth";
 const app=express.Router();
 app.get("/api/orders", auth, async (q, r) =>
   r.json(

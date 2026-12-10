@@ -2,7 +2,7 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { pool } from "../../공통";
+import { pool } from "../bouquet-store-and-auth";
 const app=express.Router();
 app.get("/api/health", async (_q, r) => {
   await pool.query("SELECT 1");

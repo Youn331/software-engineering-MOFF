@@ -1,20 +1,13 @@
-import google from "./google";
+import google from "./google-sign-in-routes";
 import "dotenv/config";
 import express from "express";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
-import pg from "pg";
 import helmet from "helmet";
-import bcrypt from "bcryptjs";
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import path from "node:path";
-import service from "./service";
-import section0 from "./기능/회원과 꽃 재료/요청";
-import section1 from "./기능/디자인 보관함/요청";
-import section2 from "./기능/장바구니/요청";
-import section3 from "./기능/주문과 결제/요청";
-import {pool} from "./공통";
+import shopRoutes from "./routes/shop-routes";
+import {pool} from "./bouquet-store-and-auth";
 const app=express();
 if (!process.env.SESSION_SECRET)
   throw new Error(
@@ -55,11 +48,7 @@ app.use("/api", (req, res, next) => {
   next();
 });
 app.get("/health",async (_req,res)=>{try{await pool.query("SELECT 1");res.json({ok:true, revision:process.env.RENDER_GIT_COMMIT});}catch{res.status(503).json({ok:false});}});
-app.use(google,service);
-app.use(section0);
-app.use(section1);
-app.use(section2);
-app.use(section3);
+app.use(google,shopRoutes);
 app.use("/api",(_q,r)=>r.status(404).json({error:"API를 찾을 수 없습니다."}));
 app.use(express.static(path.resolve("dist")));
 app.get("/{*path}", (_q, r) => r.sendFile(path.resolve("dist/index.html")));

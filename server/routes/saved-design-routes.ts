@@ -1,7 +1,7 @@
 import express from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { pool, auth, design, price, transaction, nameDesign, storeElements, selection } from "../../공통";
+import { pool, auth, design, price, transaction, nameDesign, storeElements, selection } from "../bouquet-store-and-auth";
 const app=express.Router();
 app.get("/api/designs", auth, async (q, r) => {
   const { rows } = await pool.query(
@@ -71,4 +71,12 @@ app.delete("/api/designs/:id", auth, async (q, r) => {
   r.json({ ok: true });
 });
 
+app.post('/api/designs/quote',async(q,r)=>{const draft=design.parse(q.body);const {amount}=await transaction(c=>price(c,draft));r.json({amount});});
+app.post('/api/designs/:id/duplicate',auth,async(q,r)=>{
+ const copy=randomUUID();await transaction(async c=>{
+ const source=z.string().uuid().parse(q.params.id);
+ const found=await c.query('SELECT id FROM bouquet_designs WHERE id=$1 AND owner_id=$2 FOR UPDATE',[source,q.session.userId]);if(!found.rowCount)throw Error('디자인을 찾을 수 없습니다.');
+ await c.query("INSERT INTO bouquet_designs(id,owner_id,name,size,wrapping,ribbon) SELECT $1,owner_id,left(name,56)||' 복사본',size,wrapping,ribbon FROM bouquet_designs WHERE id=$2",[copy,source]);
+ await c.query('INSERT INTO design_elements SELECT gen_random_uuid(),$1,catalog_id,x,y,length,rotation,layer FROM design_elements WHERE design_id=$2',[copy,source]);});r.status(201).json({id:copy});
+});
 export default app;

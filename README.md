@@ -3,7 +3,19 @@
 
 ## MOFF 실행 프로젝트
 
-React와 Express를 같은 주소에서 제공합니다. 브라우저는 상대 경로 /api를 사용합니다. client/src는 화면, server/기능은 계정·디자인·장바구니·주문 처리, server/service.ts는 관리·문의·배송지·가격 검증, server/google.ts는 Google 로그인, db는 PostgreSQL 마이그레이션입니다.
+React와 Express를 같은 주소에서 제공합니다. 브라우저는 `/api`로 서버에 요청합니다.
+
+| 찾고 싶은 코드 | 파일 또는 폴더 |
+| --- | --- |
+| 꽃집 화면과 사용자 조작 | `client/src/flower-shop-app.tsx` |
+| 꽃다발 미리보기와 꽃 드래그 | `client/src/bouquet-preview.tsx` |
+| 재료 이름, 이미지와 크기별 포장지 선택 | `client/src/flower-shop-materials.ts` |
+| 브라우저의 서버 요청과 오류 처리 | `client/src/shop-api-client.ts` |
+| 웹 서버 시작, 로그인 세션과 API 연결 | `server/flower-shop-server.ts` |
+| 회원, 디자인 보관함, 장바구니, 주문 등 기능별 요청 | `server/routes/` (경로별 목록은 [API.md](API.md) 참고) |
+| Google 로그인 | `server/google-sign-in-routes.ts` |
+| 꽃다발 가격과 수량 규칙 | `server/bouquet-rules.ts` |
+| DB 구조 변경과 초기 재료 등록 | `server/migrate-and-seed-database.ts`, `db/` |
 
 Node 22 이상에서 npm ci --include=dev 후 .env.example을 .env로 복사하고 DATABASE_URL과 SESSION_SECRET을 설정합니다. npm run db:migrate, npm run build, npm start 순서로 실행합니다. GET /health는 PostgreSQL 접속까지 확인합니다.
 
@@ -15,7 +27,7 @@ Google 로그인은 GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI(
 
 API 요청 목록은 API.md를 참고하세요. GET /api/catalog는 품절 여부와 태그를 반환하고 정확한 재고 수량은 관리자 전용입니다. POST /api/designs/quote는 디자인 객체를 받아 amount를 반환합니다. 세션 쿠키를 공유하는 같은 출처에서 로그인 후 요청하세요. API 실패는 error 필드로 전달합니다.
 
-자동 검증은 GitHub Actions의 일회용 DB에서 수행합니다. 로컬 통합 검증도 별도 테스트 DB에서 실행하세요. npm test는 재고 제약을, node --import tsx server/flow-smoke.ts는 실제 HTTP 주문과 DB 반영을 확인합니다.
+자동 검증은 GitHub Actions의 일회용 DB에서 수행합니다. 로컬 통합 검증도 별도 테스트 DB에서 실행하세요. npm test는 재고 제약을, node --import tsx server/shop-api-regression.ts는 실제 HTTP 주문과 DB 반영을 확인합니다.
 
 ## 변경부터 운영 배포까지
 

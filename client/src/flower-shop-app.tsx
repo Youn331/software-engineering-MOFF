@@ -1,83 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import assets from "./assets.json";
-import { rackMaterials } from "../../shared/rack-materials";
-import "./style.css";
-import "./atelier.css";
-type Flower = {
-  id: string;
-  catalogId: string;
-  x: number;
-  y: number;
-  length: number;
-  rotation: number;
-  layer: number;
-};
-type Design = {
-  name: string;
-  size: "S" | "M" | "L";
-  wrapping: string;
-  ribbon?: string | null;
-  elements: Flower[];
-};
-type Item = {
-  id: string;
-  name: string;
-  category: string;
-  price: number;
-  available: boolean;
-};
-const names = [
-  "핑크 거베라",
-  "해바라기",
-  "화이트 히아신스",
-  "버들강아지",
-  "연두 잎가지",
-  "크라프트 콘",
-  "라임 메시 콘",
-  "블랙 메시 콘",
-  "크림 메시 콘",
-  "Dear Mom 백",
-  "Dear Dad 백",
-];
-const ids = [
-  "f_gerbera",
-  "f_sunflower",
-  "f_lily",
-  "f_willow",
-  "f_sprig",
-  "w_kraft",
-  "w_lime",
-  "w_black",
-  "w_cream",
-  "w_mom",
-  "w_dad",
-];
-const prices = [
-  3000, 3500, 3000, 2000, 1500, 3000, 4000, 4500, 4500, 3500, 3500,
-];
-const sample = [...ids.map((id, i) => ({
-  id,
-  name: names[i],
-  price: prices[i],
-  available: true,
-  category: id.startsWith("f_") ? "FLOWER" : "WRAPPING",
-})), ...rackMaterials.map(item => ({ ...item, available: true }))];
-const paperNames: Record<string, string> = {
-  w_kraft: "크라프트", w_lime: "민트 그린", w_black: "블랙 도트",
-  w_cream: "아이보리 도트", w_mom: "핑크 체크", w_dad: "버건디 크림",
-  w_green_check: "연두색 체크무늬 꽃 포장지",
-};
-const sizedPapers = new Set(Object.keys(paperNames));
-const img = (id: string) => {
-  if (sizedPapers.has(id)) return `/atelier/${id}-M.webp`;
-  if (ids.includes(id) || rackMaterials.some(item => item.id === id)) return `/atelier/${id}.webp`;
-  return String((assets as Record<string, (string | number)[]>)[id]?.[0] || "");
-};
-const withPaperName = (item: Item) => ({ ...item, name: paperNames[item.id] ?? item.name });
-const paperImage = (design: Design) => sizedPapers.has(design.wrapping)
-  ? `/atelier/${design.wrapping}-${design.size}.webp`
-  : img(design.wrapping);
+import type { Flower, Design, Item } from "./bouquet-design-types";
+import { sample, withPaperName, paperImage, img } from "./flower-shop-materials";
+import { Bouquet } from "./bouquet-preview";
+import { api } from "./shop-api-client";
+import "./flower-shop-layout.css";
+import "./bouquet-studio.css";
 // Bounds in percent of the supplied 1670 × 941 workroom photograph.
 const displaySlots: [string, number, number, number, number][] = [
   ["w_lime", 7.1, 10.5, 5.1, 12.7], ["w_black", 17, 10.5, 4.6, 12.7],
@@ -127,99 +55,6 @@ const initial = (): Design => ({
     }),
   ),
 });
-async function api(url: string, method = "GET", data?: unknown) {
-  const r = await fetch("/api/" + url, {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: data ? JSON.stringify(data) : undefined,
-  });
-  const j = await r.json();
-  if (!r.ok) throw Error(j.error || "요청 실패");
-  return j;
-}
-function Bouquet({
-  design,
-  small = false,
-  onSelect,
-  selected,
-  onMove,
-  angle = 0,
-}: {
-  design: Design;
-  small?: boolean;
-  onSelect?: (id: string) => void;
-  selected?: string;
-  onMove?: (id: string, x: number, y: number) => void;
-  angle?: number;
-}) {
-  const drag = useRef<{
-    id: string;
-    cx: number;
-    cy: number;
-    x: number;
-    y: number;
-  } | null>(null);
-  return (
-    <div
-      className={"bouquet " + (small ? "mini" : "")}
-      style={{ transform: `rotateY(${angle}deg)` }}
-    >
-      {sizedPapers.has(design.wrapping) && (
-        <img className={`wrapping paper-back size-${design.size}`} src={paperImage(design)} alt="" />
-      )}
-      {design.elements.map((f) => (
-        <img
-          key={f.id}
-          className={"stem " + (f.id === selected ? "selected" : "")}
-          src={img(f.catalogId)}
-          alt={sample.find((i) => i.id === f.catalogId)?.name}
-          draggable={false}
-          style={{
-            left: `calc(50% + ${f.x}px)`,
-            bottom: `${70 - f.y}px`,
-            height: 300 * f.length,
-            zIndex: 20 + f.layer,
-            transform: `translateX(-50%) translateZ(${f.layer * 3}px) rotate(${f.rotation}deg)`,
-          }}
-          onPointerDown={(e) => {
-            if (!onMove) return;
-            e.currentTarget.setPointerCapture(e.pointerId);
-            drag.current = {
-              id: f.id,
-              cx: e.clientX,
-              cy: e.clientY,
-              x: f.x,
-              y: f.y,
-            };
-            onSelect?.(f.id);
-          }}
-          onPointerMove={(e) => {
-            const d = drag.current;
-            if (d?.id === f.id)
-              onMove?.(
-                f.id,
-                Math.max(-200, Math.min(200, d.x + e.clientX - d.cx)),
-                Math.max(-150, Math.min(150, d.y + e.clientY - d.cy)),
-              );
-          }}
-          onPointerUp={() => (drag.current = null)}
-          onPointerCancel={() => (drag.current = null)}
-        />
-      ))}
-      <img
-        key={design.wrapping + design.size}
-        className={`wrapping size-${design.size} ${sizedPapers.has(design.wrapping) ? "paper-front " + design.wrapping : ""}`}
-        src={paperImage(design)}
-        alt="선택한 포장지"
-      />
-      {design.ribbon && img(design.ribbon) && (
-        <img key={design.ribbon} className={`bouquet-ribbon size-${design.size}`}
-          src={img(design.ribbon)} alt={sample.find(i => i.id === design.ribbon)?.name || "선택한 리본"}
-          draggable={false} />
-      )}
-    </div>
-  );
-}
 
 type SavedDesign = Design & { id: string };
 type CartItem = { id: string; snapshot: Design; quantity: number };
