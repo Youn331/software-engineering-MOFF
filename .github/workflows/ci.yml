@@ -41,26 +41,30 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
     concurrency:
       group: moff-production
-      cancel-in-progress: true
+      cancel-in-progress: false
+    env:
+      IMAGE: asia-northeast3-docker.pkg.dev/moff-flower-shop-261211/moff-images/shop
+      SITE: https://moff-shop-691603800006.asia-northeast3.run.app
     steps:
-      - name: Deploy verified commit to Render
-        env:
-          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/691603800006/locations/global/workloadIdentityPools/moff-github/providers/github
+          service_account: moff-release@moff-flower-shop-261211.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Build and publish verified revision
         run: |
-          test -n "$RENDER_DEPLOY_HOOK" || { echo "::error::Configure RENDER_DEPLOY_HOOK for moff-backend"; exit 1; }
-          curl --fail --silent --show-error --output /dev/null --max-time 30 \
-            --get --data-urlencode "ref=$GITHUB_SHA" "$RENDER_DEPLOY_HOOK"
-      - name: Confirm deployed revision, database health and storefront
+          gcloud auth configure-docker asia-northeast3-docker.pkg.dev --quiet
+          docker build -t "$IMAGE:$GITHUB_SHA" .
+          docker push "$IMAGE:$GITHUB_SHA"
+      - name: Update Google Cloud storefront
         run: |
-          site=https://moff-backend.onrender.com
-          for attempt in {1..50}; do
-            if curl -fsS --max-time 10 "$site/health" | jq -e --arg sha "$GITHUB_SHA" '.ok == true and .revision == $sha' >/dev/null; then
-              curl -fsS --max-time 15 "$site/" | grep -q 'id="root"'
-              exit 0
-            fi
-            sleep 5
-          done
-          echo "::error::The tested revision did not become healthy"
-          exit 1
+          gcloud run services update moff-shop --project=moff-flower-shop-261211 --region=asia-northeast3 \
+            --image="$IMAGE:$GITHUB_SHA" --update-env-vars="DEPLOY_COMMIT=$GITHUB_SHA" --quiet
+          curl -fsS --retry 5 "$SITE/health" | jq -e --arg sha "$GITHUB_SHA" '.ok == true and .revision == $sha'
+          curl -fsS "$SITE/" | grep -q 'id="root"'
