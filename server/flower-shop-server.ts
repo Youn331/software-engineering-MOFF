@@ -47,7 +47,7 @@ app.use("/api", (req, res, next) => {
   }
   next();
 });
-app.get("/health",async (_req,res)=>{try{await pool.query("SELECT 1");res.json({ok:true, revision:process.env.RENDER_GIT_COMMIT});}catch{res.status(503).json({ok:false});}});
+app.get("/health",async (_req,res)=>{try{await pool.query("SELECT 1");res.json({ok:true, revision:process.env.DEPLOY_COMMIT || process.env.RENDER_GIT_COMMIT});}catch{res.status(503).json({ok:false});}});
 app.use(google,shopRoutes);
 app.use("/api",(_q,r)=>r.status(404).json({error:"API를 찾을 수 없습니다."}));
 app.use(express.static(path.resolve("dist")));

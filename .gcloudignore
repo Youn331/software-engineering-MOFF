@@ -1,0 +1,14 @@
+.gcloudignore
+.git
+.github
+.codex
+.githooks
+node_modules
+dist
+.local
+.env
+.env.*
+*.log
+*.dump
+*.backup
+.DS_Store
