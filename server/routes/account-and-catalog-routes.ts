@@ -15,7 +15,7 @@ app.get("/api/me", async (q, r) =>
   r.json(
     q.session.userId
       ? (
-          await pool.query("SELECT id,name,email,phone,role FROM users WHERE id=$1", [
+          await pool.query("SELECT id,name,email,phone,role,avatar,postal,street,(SELECT checkout_details->'buyer' FROM orders WHERE owner_id=$1 AND checkout_details IS NOT NULL ORDER BY created_at DESC LIMIT 1) AS buyer FROM users WHERE id=$1", [
             q.session.userId,
           ])
         ).rows[0]

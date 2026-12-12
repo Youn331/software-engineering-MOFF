@@ -1237,3 +1237,4 @@ dl > div {
 }
 
 .modal .google-login { width:100%; border:1px solid #acb69e; background:#fff; padding:12px; border-radius:8px; }
+.profile-link{display:inline-flex;align-items:center;gap:.4rem;white-space:nowrap}.profile-link img,.profile-photo{object-fit:cover;border-radius:50%}.profile-link img{width:26px;height:26px}.profile-photo{width:80px;height:80px}.profile-editor{max-width:540px}.checkout-form label.choice{display:flex;flex-direction:row;align-items:center;gap:.6rem}.checkout-form .choice input{width:1rem;height:1rem;flex:none;margin:0}.checkout-form fieldset{border:1px solid #d8ddce;border-radius:10px;padding:1rem}.checkout-form fieldset legend{font-weight:600}.checkout-form input:read-only{background:#f3f3ec}

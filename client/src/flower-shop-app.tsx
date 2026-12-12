@@ -4,6 +4,7 @@ import type { Flower, Design, Item } from "./bouquet-design-types";
 import { sample, withPaperName, paperImage, img } from "./flower-shop-materials";
 import { Bouquet } from "./bouquet-preview";
 import { api } from "./shop-api-client";
+import {ProfileForm, CheckoutFields, type Profile} from "./profile-and-checkout-forms";
 import "./flower-shop-layout.css";
 import "./bouquet-studio.css";
 // Bounds in percent of the supplied 1670 × 941 workroom photograph.
@@ -100,7 +101,7 @@ function App() {
   const [googleEnabled,setGoogleEnabled]=useState(false);
   const [d, setD] = useState<Design>(initial),
     [catalog, setCatalog] = useState<Item[]>(() => sample.map(withPaperName)),
-    [user, setUser] = useState<{ name: string } | null>(null);
+    [user, setUser] = useState<Profile | null>(null);
   const [tab, setTab] = useState("FLOWER"),
     [page, setPage] = useState("studio"),
     [selected, setSelected] = useState(""),
@@ -122,6 +123,7 @@ function App() {
   const [draggingItem, setDraggingItem] = useState("");
   const liftStart = useRef(0);
   const running = useRef(false);
+  const openProfileAfterLogin = useRef(false);
   const current = d.elements.find((f) => f.id === selected);
   const estimate = (design: Design) =>
     design.elements.reduce(
@@ -215,7 +217,7 @@ function App() {
       .then(async (u) => {
         setUser(u);
         const p = location.hash.slice(1);
-        if (u && ["designs", "cart", "orders"].includes(p)) {
+        if (u && ["designs", "cart", "orders", "profile"].includes(p)) {
           await load(p);
           setPage(p);
         }
@@ -225,7 +227,7 @@ function App() {
   useEffect(() => {
     const back = () => {
       const p = location.hash.slice(1) || "studio";
-      if (["studio", "designs", "cart", "orders"].includes(p)) {
+      if (["studio", "designs", "cart", "orders", "profile"].includes(p)) {
         setPage(p);
         void run(() => load(p));
       } else if (p === "checkout" && checkout) setPage(p);
@@ -336,6 +338,9 @@ function App() {
             </button>
           ))}
         </nav>
+        <button className="profile-link" aria-label="프로필 설정" disabled={busy} onClick={()=>{openProfileAfterLogin.current=!user;go("profile");}}>
+          {user?.avatar ? <img src={user.avatar} alt=""/> : <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>} 프로필
+        </button>
         <button
           className="account"
           disabled={busy}
@@ -353,7 +358,7 @@ function App() {
                   setD(initial());
                   navigate("studio");
                 })
-              : setModal("login")
+              : (openProfileAfterLogin.current=false, setModal("login"))
           }
         >
           {user ? user.name + " · 로그아웃" : "로그인 / 회원가입"}
@@ -688,12 +693,19 @@ function App() {
                   designs: "My Design",
                   cart: "장바구니",
                   orders: "주문 내역",
+                  profile: "프로필 설정",
                   checkout: "주문서 작성",
                   "order-detail": "주문 상세",
                 } as Record<string, string>
               )[page]
             }
           </h1>
+          {page === "profile" && user && <ProfileForm profile={user} busy={busy} report={setMessage}
+            save={values=>void run(async()=>{
+              await api("me","PATCH",values);
+              setUser(await api("me"));
+              setMessage("프로필을 저장했어요.");
+            })}/>}
           {page === "designs" && (
             <>
               <p>
@@ -931,7 +943,7 @@ function App() {
               )}
             </>
           )}
-          {page === "checkout" && checkout && (
+          {page === "checkout" && checkout && user && (
             <div className="checkout-layout">
               <form
                 className="checkout-form"
@@ -944,8 +956,12 @@ function App() {
                       ...(checkout.cartIds
                         ? { cartIds: checkout.cartIds }
                         : { design: checkout.lines[0].snapshot }),
-                      address: Object.fromEntries(data),
+                      address: Object.fromEntries(["name","phone","address","note"].map(k=>[k,data.get(k)])),
+                      buyer: Object.fromEntries(["name","email","phone","postal","street"].map(k=>[k,data.get("buyer_"+k)])),
+                      payment: data.get("method")==="transfer" ? {method:"transfer",cashReceipt:data.get("receipt")==="yes"} : {method:"card"},
+                      agreed:data.has("agreed"), termsAccepted:data.has("terms"),
                     });
+                    setUser(await api("me"));
                     setOrders(await api("orders"));
                     setCatalog(await api("catalog"));
                     setCartSelection([]);
@@ -955,48 +971,7 @@ function App() {
                   });
                 }}
               >
-                <h2>배송지 정보</h2>
-                <label>
-                  받는 분
-                  <input
-                    name="name"
-                    autoComplete="shipping name"
-                    required
-                    maxLength={50}
-                  />
-                </label>
-                <label>
-                  연락처
-                  <input
-                    name="phone"
-                    type="tel"
-                    autoComplete="shipping tel"
-                    placeholder="010-1234-5678"
-                    pattern="0[0-9\-]{9,13}"
-                    required
-                  />
-                </label>
-                <label>
-                  배송 주소
-                  <input
-                    name="address"
-                    autoComplete="shipping street-address"
-                    placeholder="주소와 상세 주소를 입력해주세요"
-                    required
-                    minLength={5}
-                    maxLength={300}
-                  />
-                </label>
-                <label>
-                  배송 요청사항
-                  <input name="note" maxLength={300} placeholder="선택 입력" />
-                </label>
-                <p className="payment-note">
-                  수업 시연용 모의 결제입니다. 실제 금액은 청구되지 않아요.
-                </p>
-                <button className="primary" disabled={busy}>
-                  {busy ? "주문 처리 중…" : "모의 결제하고 주문 완료"}
-                </button>
+                <CheckoutFields key={checkout.requestKey} profile={user} busy={busy}/>
                 <button
                   type="button"
                   className="reset"
@@ -1198,14 +1173,14 @@ function App() {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
               void run(async () => {
-                setUser(
-                  await api(
+                await api(
                     modal === "register" ? "register" : "login",
                     "POST",
                     Object.fromEntries(f),
-                  ),
                 );
+                setUser(await api("me"));
                 setModal("");
+                if(openProfileAfterLogin.current){openProfileAfterLogin.current=false;navigate("profile");}
                 setMessage("MOFF 꽃집에 오신 것을 환영해요.");
               });
             }}
@@ -1213,7 +1188,7 @@ function App() {
             <button
               type="button"
               className="close"
-              onClick={() => setModal("")}
+              onClick={() => {openProfileAfterLogin.current=false;setModal("");}}
             >
               ×
             </button>
