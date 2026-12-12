@@ -5,6 +5,7 @@ import { sample, withPaperName, paperImage, img } from "./flower-shop-materials"
 import { Bouquet } from "./bouquet-preview";
 import { api } from "./shop-api-client";
 import {ProfileForm, CheckoutFields, type Profile} from "./profile-and-checkout-forms";
+import {MyPlaceFaq} from "./my-place-faq";
 import "./flower-shop-layout.css";
 import "./bouquet-studio.css";
 // Bounds in percent of the supplied 1670 × 941 workroom photograph.
@@ -96,6 +97,7 @@ const statusNames: Record<string, string> = {
 const displayName = (d: Design) => d.name.trim() || "이름 없는 꽃다발";
 const toggle = (ids: string[], id: string) =>
   ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+const placeMenu = [["my-place","대시보드"],["orders","주문내역"],["profile","내 정보 관리"],["faq","FAQ"]] as const;
 function App() {
   const [sizes, setSizes] = useState(defaultSizes);
   const [googleEnabled,setGoogleEnabled]=useState(false);
@@ -175,7 +177,7 @@ function App() {
       setCart(await api("cart"));
       setCartSelection([]);
     }
-    if (p === "orders") setOrders(await api("orders"));
+    if (p === "orders" || p === "my-place") setOrders(await api("orders"));
   };
   const go = (p: string) => {
     if (p !== "studio" && !user) {
@@ -217,7 +219,7 @@ function App() {
       .then(async (u) => {
         setUser(u);
         const p = location.hash.slice(1);
-        if (u && ["designs", "cart", "orders", "profile"].includes(p)) {
+        if (u && ["designs", "cart", "orders", "profile", "my-place", "faq"].includes(p)) {
           await load(p);
           setPage(p);
         }
@@ -227,7 +229,7 @@ function App() {
   useEffect(() => {
     const back = () => {
       const p = location.hash.slice(1) || "studio";
-      if (["studio", "designs", "cart", "orders", "profile"].includes(p)) {
+      if (["studio", "designs", "cart", "orders", "profile", "my-place", "faq"].includes(p)) {
         setPage(p);
         void run(() => load(p));
       } else if (p === "checkout" && checkout) setPage(p);
@@ -315,6 +317,7 @@ function App() {
       0,
     ) || 0;
   const recent = orders[0];
+  const inPlace = placeMenu.some(([id])=>id===page) || page==="order-detail";
   return (
     <>
       <header>
@@ -326,12 +329,12 @@ function App() {
             ["studio", "나의 꽃집"],
             ["designs", "My Design"],
             ["cart", "장바구니"],
-            ["orders", "주문 내역"],
+            ["my-place", "My place"],
           ].map(([id, label]) => (
             <button
               key={id}
               disabled={busy}
-              className={page === id ? "active" : ""}
+              className={page === id || (id==="my-place" && inPlace) ? "active" : ""}
               onClick={() => go(id)}
             >
               {label}
@@ -684,7 +687,13 @@ function App() {
           </main>
         </>
       ) : (
-        <main className="collection">
+        <main className={inPlace?"collection place-layout":"collection"}>
+          {inPlace && <aside className="place-sidebar"><strong>My place</strong>
+            <nav aria-label="My place 메뉴">{placeMenu.map(([id,label])=>
+              <button key={id} disabled={busy} aria-current={page===id || (id==="orders" && page==="order-detail")?"page":undefined} onClick={()=>go(id)}>{label}</button>
+            )}</nav>
+          </aside>}
+          <div className="collection-content">
           <span className="eyebrow">YOUR MOFF COLLECTION</span>
           <h1>
             {
@@ -693,13 +702,35 @@ function App() {
                   designs: "My Design",
                   cart: "장바구니",
                   orders: "주문 내역",
-                  profile: "프로필 설정",
+                  "my-place": "대시보드", faq:"FAQ",
+                  profile: "내 정보 관리",
                   checkout: "주문서 작성",
                   "order-detail": "주문 상세",
                 } as Record<string, string>
               )[page]
             }
           </h1>
+          {page === "my-place" && user && <>
+            <section className="place-welcome">
+              {user.avatar ? <img src={user.avatar} alt=""/> : <span aria-hidden="true">{user.name.slice(0,1)}</span>}
+              <h2>{user.name}님</h2>
+            </section>
+            <div className="place-cards">
+              <section className="place-card"><h2>최근 주문 내역</h2>
+                {recent ? <>
+                  <Bouquet design={recent.orderItems[0].snapshot} small/>
+                  <h3>{displayName(recent.orderItems[0].snapshot)}</h3>
+                  <p>{new Date(recent.created_at).toLocaleDateString("ko-KR")} · {won(recent.total)} · {statusNames[recent.status] || recent.status}</p>
+                  <button className="text-button" onClick={()=>{setDetail(recent);navigate("order-detail");}}>주문 상세 보기</button>
+                </> : <p>아직 주문 내역이 없어요.</p>}
+              </section>
+              <section className="place-card"><h2>배송지 관리</h2>
+                <p>{user.street ? [user.postal,user.street].filter(Boolean).join(" ") : "기본 배송지를 등록해주세요."}</p>
+                <button className="text-button" onClick={()=>go("profile")}>{user.street?"기본 배송지 수정":"기본 배송지 등록"}</button>
+              </section>
+            </div>
+          </>}
+          {page === "faq" && user && <MyPlaceFaq/>}
           {page === "profile" && user && <ProfileForm profile={user} busy={busy} report={setMessage}
             save={values=>void run(async()=>{
               await api("me","PATCH",values);
@@ -1060,7 +1091,9 @@ function App() {
                 </section>
               )}
               <div className="item-list">
-                {orders.map((o) => (
+                {orders.map((o,index) => (
+                  <React.Fragment key={o.id}>
+                    {index < 2 && <h2>{index===0?"최근 주문 내역":"과거 주문 내역"}</h2>}
                   <article className="order-row" key={o.id}>
                     <button
                       className="order-open"
@@ -1105,6 +1138,7 @@ function App() {
                       </button>
                     )}
                   </article>
+                  </React.Fragment>
                 ))}
               </div>
               {!orders.length && (
@@ -1154,6 +1188,7 @@ function App() {
               </div>
             </>
           )}
+          </div>
         </main>
       )}
       <footer>

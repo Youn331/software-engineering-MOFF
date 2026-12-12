@@ -93,6 +93,8 @@ try {
   await req('admin/catalog','GET',undefined,403);
   const inquiry=await req('inquiries','POST',{title:'테스트',body:'비밀 문의'},201);
   assert.ok(!(await other('inquiries')).some((i:any)=>i.id===inquiry.id));
+  assert.ok((await req("inquiries/mine")).some((i:any)=>i.id===inquiry.id));
+  assert.ok(!(await other("inquiries/mine")).some((i:any)=>i.id===inquiry.id));
   await pool.query('DELETE FROM inquiries WHERE id=$1',[inquiry.id]);
   const times=[];
   for (const [size, count] of [["S", 2], ["M", 1], ["M", 7], ["L", 6], ["L", 13]] as const) {
