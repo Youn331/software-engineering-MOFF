@@ -640,6 +640,17 @@ function App() {
                   <div className="actions">
                     <button
                       disabled={busy || !validCount(d)}
+                      onClick={() => needUser(async () => {
+                        await api("cart", "POST", d);
+                        await load("cart");
+                        navigate("cart");
+                        setMessage("꽃다발을 장바구니에 담았어요.");
+                      })}
+                    >
+                      장바구니 담기
+                    </button>
+                    <button
+                      disabled={busy || !validCount(d)}
                       onClick={() =>
                         needUser(async () => {
                           const save = window.confirm("주문 전에 My Design에도 저장할까요? 취소를 누르면 주문서로 바로 이동합니다.");
@@ -843,7 +854,27 @@ function App() {
                     <div className="row-copy">
                       <h3>{displayName(c.snapshot)}</h3>
                       <p>{composition(c.snapshot)}</p>
-                      <small>수량 {c.quantity}개</small>
+                      <label>
+                        주문 수량{" "}
+                        <select
+                          aria-label={displayName(c.snapshot) + " 주문 수량"}
+                          value={c.quantity}
+                          disabled={busy}
+                          onChange={(event) => {
+                            const quantity = Number(event.target.value);
+                            void run(async () => {
+                              const updated = await api("cart/" + c.id, "PATCH", { quantity });
+                              setCart(items => items.map(item =>
+                                item.id === c.id ? { ...item, quantity: updated.quantity } : item
+                              ));
+                            });
+                          }}
+                        >
+                          {Array.from({ length: 20 }, (_, index) => (
+                            <option key={index} value={index + 1}>{index + 1}개</option>
+                          ))}
+                        </select>
+                      </label>
                     </div>
                     <strong>{won(estimate(c.snapshot) * c.quantity)}</strong>
                     <button

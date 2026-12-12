@@ -103,16 +103,18 @@ try {
   console.log('Local quote API, 20 samples, maximum ms:', Math.ceil(Math.max(...times)));
   assert.ok(Math.max(...times)<1000);
   const before = await stock();
+  await req("cart/" + cart[0].id, "PATCH", { quantity: 2 });
+  assert.equal((await req("cart")).find((item: any) => item.id === cart[0].id).quantity, 2);
   const requestKey = randomUUID();
   const body = { requestKey, cartIds: cart.map((c: any) => c.id), address };
   const order = await req("orders", "POST", body);
   orderIds.push(order.id);
-  assert.equal(order.total, 21000);
+  assert.equal(order.total, 30000);
   assert.equal((await req("orders"))[0].orderItems.length, 2);
   assert.equal((await req("cart")).length, 0);
   assert.equal(
     await stock(),
-    before - 2,
+    before - 3,
   );
   assert.equal((await req("orders", "POST", body)).id, order.id);
   await req("orders/" + order.id + "/cancel", "POST");
