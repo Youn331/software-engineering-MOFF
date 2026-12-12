@@ -16,6 +16,17 @@ app.get("/api/orders", auth, async (q, r) =>
   ),
 );
 const checkout = z.object({
+  buyer: z.object({
+    name: z.string().trim().min(1).max(50), email: z.string().email().max(200),
+    phone: z.string().regex(/^0[0-9-]{9,13}$/), postal: z.string().regex(/^[0-9]{5}$/),
+    street: z.string().trim().min(5).max(280),
+  }),
+  payment: z.discriminatedUnion("method", [
+    z.object({method:z.literal("card")}),
+    z.object({method:z.literal("transfer"), cashReceipt:z.boolean()}),
+  ]),
+  agreed: z.literal(true),
+  termsAccepted: z.literal(true),
   requestKey: z.string().uuid(),
   design: design.optional(),
   cartId: z.string().uuid().optional(),
@@ -96,7 +107,7 @@ app.post("/api/orders", auth, async (q, r) =>
           throw Error("선택한 꽃다발 전체를 만들 재료 재고가 부족합니다.");
       }
       await c.query(
-        "INSERT INTO orders(id,owner_id,request_key,status,total,shipping,address) VALUES($1,$2,$3,$4,$5,$6,$7)",
+        "INSERT INTO orders(id,owner_id,request_key,status,total,shipping,address,checkout_details) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
         [
           id,
           q.session.userId,
@@ -105,6 +116,7 @@ app.post("/api/orders", auth, async (q, r) =>
           amount + shipping,
           shipping,
           JSON.stringify(b.address),
+          JSON.stringify({buyer:b.buyer, payment:b.payment, agreed:b.agreed, termsAccepted:b.termsAccepted}),
         ],
       );
       for (const line of priced)

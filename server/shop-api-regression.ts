@@ -59,6 +59,11 @@ try {
     });
     ownerIds.push(u.id);
   }
+  const originalProfile = await req("me");
+  await req("me","PATCH",{name:"꽃집 회원",email:originalProfile.email,phone:"01012345678",postal:"01234",street:"테스트 기본 주소",avatar:""});
+  const profile = await req("me");
+  assert.equal(profile.postal,"01234");
+  assert.equal(profile.name,"꽃집 회원");
   const first = await req("designs", "POST", draft),
     second = await req("designs", "POST", draft);
   assert.equal(first.name, "나의 디자인1");
@@ -106,9 +111,12 @@ try {
   await req("cart/" + cart[0].id, "PATCH", { quantity: 2 });
   assert.equal((await req("cart")).find((item: any) => item.id === cart[0].id).quantity, 2);
   const requestKey = randomUUID();
-  const body = { requestKey, cartIds: cart.map((c: any) => c.id), address };
+  const preferences = {buyer:{name:"테스트",email:"buyer@example.com",phone:"01012345678",postal:"12345",street:"테스트 기본 주소"},payment:{method:"transfer",cashReceipt:false},agreed:true,termsAccepted:true};
+  const body = { ...preferences, requestKey, cartIds: cart.map((c: any) => c.id), address };
+  await req("orders","POST",{...body,termsAccepted:false},400);
   const order = await req("orders", "POST", body);
   orderIds.push(order.id);
+  assert.deepEqual((await req("me")).buyer, preferences.buyer);
   assert.equal(order.total, 30000);
   assert.equal((await req("orders"))[0].orderItems.length, 2);
   assert.equal((await req("cart")).length, 0);
@@ -128,7 +136,7 @@ try {
   await other(
     "orders",
     "POST",
-    { requestKey: randomUUID(), cartIds: [ownCart[0].id], address },
+    { ...preferences, requestKey: randomUUID(), cartIds: [ownCart[0].id], address },
     409,
   );
   assert.equal((await req("cart")).length, 1);
@@ -154,7 +162,7 @@ try {
       "orders",
       "POST",
       {
-        requestKey: randomUUID(),
+        ...preferences, requestKey: randomUUID(),
         cartIds: scarceCart.map((c: any) => c.id),
         address,
       },

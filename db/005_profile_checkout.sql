@@ -1,0 +1,4 @@
+BEGIN;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar text, ADD COLUMN IF NOT EXISTS postal text, ADD COLUMN IF NOT EXISTS street text;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS checkout_details jsonb;
+COMMIT;
