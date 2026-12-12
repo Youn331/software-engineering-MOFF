@@ -12,6 +12,10 @@ api.put('/api/admin/faqs/:id',async(q,r)=>{
  await pool.query('INSERT INTO faq_items VALUES($1,$2,$3,$4) ON CONFLICT(id) DO UPDATE SET category=excluded.category,question=excluded.question,answer=excluded.answer',[id.parse(q.params.id),b.category,b.question,b.answer]);r.json({ok:true});
 });
 api.delete('/api/admin/faqs/:id',async(q,r)=>{await pool.query('DELETE FROM faq_items WHERE id=$1',[id.parse(q.params.id)]);r.json({ok:true});});
+api.get('/api/inquiries/mine',auth,async(q,r)=>{
+  const result=await pool.query('SELECT id,title,body,answer FROM inquiries WHERE owner_id=$1 ORDER BY created_at DESC',[q.session.userId]);
+  r.json(result.rows);
+});
 api.get('/api/inquiries',async(q,r)=>{
  const rows=await pool.query("SELECT id,title,body,answer,private FROM inquiries WHERE NOT private OR owner_id=$1 OR EXISTS(SELECT 1 FROM users WHERE id=$1 AND role='ADMIN') ORDER BY created_at DESC",[q.session.userId||null]);r.json(rows.rows);
 });
